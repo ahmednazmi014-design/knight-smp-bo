@@ -1,0 +1,168 @@
+// bot.js
+require('dotenv').config();
+const { Client, GatewayIntentBits, Partials, PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+
+const client = new Client({
+    intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent,
+        GatewayIntentBits.GuildMembers
+    ],
+    partials: [Partials.Channel]
+});
+
+// ----------------- Welcome Message -----------------
+client.on('guildMemberAdd', async member => {
+    const channel = member.guild.channels.cache.find(ch => ch.name === 'welcome');
+    if (!channel) return;
+
+    const welcomeEmbed = new EmbedBuilder()
+        .setTitle(`🎉 Welcome to Knight SMP, ${member.user.username}!`)
+        .setDescription('Check #rules and #announcements to get started!\n\nEnjoy your stay and have fun! 🛡️⚔️')
+        .setColor('Purple')
+        .setImage('https://i.imgur.com/NJ7bqkK.png') // Knight SMP Banner
+        .setTimestamp();
+
+    channel.send({ embeds: [welcomeEmbed] });
+});
+
+// ----------------- Roles & Channels Auto-Creation -----------------
+client.once('ready', async () => {
+    console.log(`Logged in as ${client.user.tag}!`);
+
+    const guild = client.guilds.cache.first();
+    if (!guild) return;
+
+    // Roles
+    const roles = [
+        { name: 'Admin', color: 'Red', permissions: [PermissionsBitField.Flags.Administrator] },
+        { name: 'Moderator', color: 'Blue', permissions: [PermissionsBitField.Flags.ManageMessages] },
+        { name: 'Member', color: 'Green', permissions: [] }
+    ];
+
+    for (const r of roles) {
+        if (!guild.roles.cache.find(role => role.name === r.name)) {
+            await guild.roles.create({ name: r.name, color: r.color, permissions: r.permissions });
+        }
+    }
+
+    // Channels
+    const channels = [
+        { name: 'welcome', type: 0 },
+        { name: 'rules', type: 0 },
+        { name: 'announcements', type: 0 },
+        { name: 'tickets', type: 0 },
+        { name: 'server-ip', type: 0 }
+    ];
+
+    for (const c of channels) {
+        if (!guild.channels.cache.find(ch => ch.name === c.name)) {
+            await guild.channels.create({ name: c.name, type: c.type });
+        }
+    }
+});
+
+// ----------------- Ticket Panel -----------------
+client.on('messageCreate', async message => {
+    if (message.content.toLowerCase() === '!ticketpanel') {
+        const ticketEmbed = new EmbedBuilder()
+            .setTitle('Knight SMP Support 🎟️')
+            .setDescription('Click the button below to create a support ticket!')
+            .setColor('Blue');
+
+        const row = new ActionRowBuilder()
+            .addComponents(
+                new ButtonBuilder()
+                    .setCustomId('create_ticket')
+                    .setLabel('🎫 Create Ticket')
+                    .setStyle(ButtonStyle.Primary)
+            );
+
+        await message.channel.send({ embeds: [ticketEmbed], components: [row] });
+    }
+});
+
+// ----------------- Ticket Button Interactions -----------------
+client.on('interactionCreate', async interaction => {
+    if (!interaction.isButton()) return;
+    const guild = interaction.guild;
+    if (!guild) return;
+
+    // Create Ticket
+    if (interaction.customId === 'create_ticket') {
+        const ticketChannel = await guild.channels.create({
+            name: `ticket-${interaction.user.username}`,
+            permissionOverwrites: [
+                { id: guild.roles.everyone.id, deny: [PermissionsBitField.Flags.ViewChannel] },
+                { id: interaction.user.id, allow: [PermissionsBitField.Flags.ViewChannel] },
+            ],
+        });
+
+        const ticketEmbed = new EmbedBuilder()
+            .setTitle('Ticket Options 🎫')
+            .setDescription('Choose one option below:')
+            .setColor('Green');
+
+        const row = new ActionRowBuilder()
+            .addComponents(
+                new ButtonBuilder()
+                    .setCustomId('apply_staff')
+                    .setLabel('📝 Apply for Staff')
+                    .setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder()
+                    .setCustomId('bug_report')
+                    .setLabel('🐛 Bug Report')
+                    .setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder()
+                    .setCustomId('ask_owner')
+                    .setLabel('📩 Ask Owner')
+                    .setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder()
+                    .setCustomId('ask_question')
+                    .setLabel('❓ Ask Question')
+                    .setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder()
+                    .setCustomId('close_ticket')
+                    .setLabel('🔒 Close Ticket')
+                    .setStyle(ButtonStyle.Danger)
+            );
+
+        await ticketChannel.send({ content: `Hi ${interaction.user}, our staff team will reach you shortly!`, embeds: [ticketEmbed], components: [row] });
+        await interaction.reply({ content: `✅ Ticket created: ${ticketChannel}`, ephemeral: true });
+    }
+
+    // Ticket button actions
+    const channel = interaction.channel;
+    if (!channel.name.startsWith('ticket-')) return;
+
+    if (interaction.customId === 'close_ticket') {
+        await channel.delete();
+    } else {
+        await interaction.reply({ content: `You selected: ${interaction.customId}`, ephemeral: true });
+    }
+});
+
+// ----------------- Bot Login -----------------
+const token = process.env.THE_KNIGHT_BOT_TOKEN;
+if (!token) {
+    console.error('ERROR: Bot token not found! Add THE_KNIGHT_BOT_TOKEN in your .env file.');
+    process.exit(1);
+}
+client.login(token);
+{
+  "name": "knight-smp-bot",
+  "version": "1.0.0",
+  "description": "Knight SMP Discord bot (NO WIPE safe version)",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.14.0",
+    "dotenv": "^16.3.1"
+  },
+  "engines": {
+    "node": "20.x"
+  }
+}

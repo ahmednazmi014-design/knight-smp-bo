@@ -1,0 +1,14 @@
+{
+  "name": "knight-smp-bot",
+  "version": "1.0.0",
+  "description": "Knight SMP Discord Bot [NO WIPE]",
+  "main": "bot.js",
+  "type": "module",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.15.0",
+    "dotenv": "^16.3.0"
+  }
+}
